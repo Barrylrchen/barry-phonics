@@ -409,3 +409,36 @@ export function renderWordVisualHtml(wordObj) {
     <span class="vis-tap-hint">🔊</span>
   </div>`;
 }
+
+/**
+ * 渲染最小配對辨音題（作答前不破梗）的聽音雷達動圖
+ */
+export function renderMysteryVisualHtml() {
+  return `<div class="vis-scene theme-sunny motion-wiggle">
+    <div class="vis-blob" aria-hidden="true"></div>
+    <div class="vis-actor">🎧</div>
+    <div class="vis-sparkles" aria-hidden="true"><span>✦</span><span>✧</span></div>
+    <span class="vis-tap-hint">🔊</span>
+  </div>`;
+}
+
+const _visualTimers = new WeakMap();
+
+/**
+ * 共用單次動圖觸發器（開啟新題／結束發音後各優雅動一次）
+ */
+export function triggerVisualCardMotion(containerEl) {
+  if (!containerEl) return;
+  const scene = containerEl.querySelector('.vis-scene');
+  if (!scene) return;
+  const prev = _visualTimers.get(containerEl);
+  if (prev) clearTimeout(prev);
+  scene.classList.remove('is-animating');
+  void scene.offsetWidth;
+  scene.classList.add('is-animating');
+  const timer = setTimeout(() => {
+    scene.classList.remove('is-animating');
+    _visualTimers.delete(containerEl);
+  }, 1150);
+  _visualTimers.set(containerEl, timer);
+}

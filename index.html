@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Barry 老師 Phonics 音標拼讀教室｜自然發音互動教學與練習</title>
-  <link rel="stylesheet" href="./css/styles.css?v=6" />
+  <link rel="stylesheet" href="./css/styles.css?v=7" />
 </head>
 <body>
   <!-- ==================== 頂部全域導覽列 ==================== -->
@@ -294,7 +294,10 @@
         </div>
 
         <div class="prac-prompt-box">
-          <div id="prac-prompt-container" class="prac-prompt-stage"></div>
+          <div class="prac-prompt-row">
+            <div id="prac-prompt-container" class="prac-prompt-stage"></div>
+            <div id="prac-word-visual" class="stage-visual-card compact hidden" role="button" tabindex="0" aria-label="單字插畫動圖，點擊可再聽一次發音" title="點擊聽發音並再動一次"></div>
+          </div>
         </div>
 
         <div id="prac-feedback-banner" class="feedback-banner hidden">
@@ -413,7 +416,10 @@
         </div>
 
         <div class="prac-prompt-box">
-          <div id="exam-prompt-container" class="prac-prompt-stage"></div>
+          <div class="prac-prompt-row">
+            <div id="exam-prompt-container" class="prac-prompt-stage"></div>
+            <div id="exam-word-visual" class="stage-visual-card compact hidden" role="button" tabindex="0" aria-label="單字插畫動圖，點擊可再聽一次發音" title="點擊聽發音並再動一次"></div>
+          </div>
         </div>
 
         <div id="exam-feedback-banner" class="feedback-banner hidden">
@@ -791,6 +797,6 @@
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
   <script src="./lib/qrcode.min.js"></script>
-  <script type="module" src="./js/app.js?v=6"></script>
+  <script type="module" src="./js/app.js?v=7"></script>
 </body>
 </html>

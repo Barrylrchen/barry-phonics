@@ -9,7 +9,12 @@
  * 內建：連勝火花、可愛徽章解鎖、答錯 2 次提示燈安全網、錯題一鍵轉發音拼回模式與 Google 試算表選配回傳。
  */
 
-import { drawMagicArch } from './teachingView.js?v=2';
+import { drawMagicArch } from './teachingView.js?v=6';
+import {
+  renderWordVisualHtml,
+  renderMysteryVisualHtml,
+  triggerVisualCardMotion
+} from './wordVisuals.js?v=2';
 import {
   VOWEL_CATEGORIES,
   MINIMAL_PAIR_GROUPS,
@@ -80,6 +85,7 @@ export class PracticeView {
     };
 
     this._drag = null;
+    this._lastVisualKey = null;
     this._bindEvents();
     this._setupResizeObserver();
     this._syncModeTabs('partial');
@@ -108,6 +114,17 @@ export class PracticeView {
 
     document.getElementById('btn-prac-play').addEventListener('click', () => this.playPrompt(false));
     document.getElementById('btn-prac-play-slow').addEventListener('click', () => this.playPrompt(true));
+
+    const pracVis = document.getElementById('prac-word-visual');
+    if (pracVis) {
+      pracVis.addEventListener('click', () => this.playPrompt(false));
+      pracVis.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          this.playPrompt(false);
+        }
+      });
+    }
 
     document.getElementById('btn-prac-reset').addEventListener('click', () => this.resetCurrentQuestion());
     document.getElementById('btn-prac-return-wrong').addEventListener('click', () => this.returnWrongTiles());
@@ -604,6 +621,7 @@ export class PracticeView {
     this.state.selectedTileUid = null;
     this.state.wrongRecords = [];
     this.state.roundFinished = false;
+    this._lastVisualKey = null;
 
     document.getElementById('prac-active-area').classList.remove('hidden');
     document.getElementById('prac-summary-area').classList.add('hidden');
@@ -717,6 +735,9 @@ export class PracticeView {
       returnWrongBtn.disabled = !q.slots.some(sl => sl.status === 'wrong');
       checkBtn.classList.toggle('hidden', q.solved);
     }
+
+    // 渲染右側單字插畫動圖（開啟新題時動一次；最小配對未答對前顯示聽音雷達不破梗）
+    this._syncPracticeVisual(q);
 
     // 卡關安全網：同一題答錯 2 次以上自動亮出提示燈
     hintBtn.classList.toggle('hidden', q.solved || q.wrongAttempts < 2);
@@ -922,6 +943,31 @@ export class PracticeView {
     }
   }
 
+  _syncPracticeVisual(q) {
+    const visEl = document.getElementById('prac-word-visual');
+    if (!visEl) return;
+    if (!q || !q.wordObj) {
+      visEl.classList.add('hidden');
+      this._lastVisualKey = null;
+      return;
+    }
+    visEl.classList.remove('hidden');
+    const isMystery = q.qType === 'minimal_pair' && !q.solved;
+    const key = `${this.state.currentIndex}:${q.wordObj.id}:${isMystery ? 'm' : 'r'}`;
+    if (this._lastVisualKey !== key || !visEl.innerHTML) {
+      this._lastVisualKey = key;
+      visEl.innerHTML = isMystery ? renderMysteryVisualHtml() : renderWordVisualHtml(q.wordObj);
+      triggerVisualCardMotion(visEl);
+    }
+  }
+
+  _triggerPracticeVisualMotion() {
+    const visEl = document.getElementById('prac-word-visual');
+    if (visEl && !visEl.classList.contains('hidden')) {
+      triggerVisualCardMotion(visEl);
+    }
+  }
+
   async _playBuilderHighlightDemo(q) {
     const slots = document.querySelectorAll('#builder-slots-row .builder-slot');
     const wait = (ms) => new Promise(r => setTimeout(r, ms));
@@ -936,6 +982,9 @@ export class PracticeView {
     slots.forEach(el => el.classList.remove('blend-lit'));
     await wait(260);
     await this.audioEngine.playWord(q.wordObj);
+    if (this.state.questions[this.state.currentIndex] === q) {
+      this._triggerPracticeVisualMotion();
+    }
   }
 
   // ==================== 新題型 1：🥁 音節與重音拍打 ====================
@@ -1076,6 +1125,9 @@ export class PracticeView {
     q.litIdx = -1;
     this.renderCurrent();
     await this.audioEngine.playWord(q.wordObj);
+    if (this.state.questions[this.state.currentIndex] === q) {
+      this._triggerPracticeVisualMotion();
+    }
   }
 
   // ==================== 新題型 2：🎧 最小配對辨音擂台 ====================
@@ -1192,7 +1244,12 @@ export class PracticeView {
 
       if (q.foundIndices.length >= q.silentIndices.length) {
         this._markQuestionSolved(q, `🚦 全部抓到了！${q.wordObj.word} ${this.getWordPhonetic(q.wordObj)}（${q.wordObj.zh}）`);
-        setTimeout(() => this.audioEngine.playWord(q.wordObj), 320);
+        setTimeout(async () => {
+          await this.audioEngine.playWord(q.wordObj);
+          if (this.state.questions[this.state.currentIndex] === q) {
+            this._triggerPracticeVisualMotion();
+          }
+        }, 320);
       } else {
         const banner = document.getElementById('prac-feedback-banner');
         banner.className = 'feedback-banner ok';
@@ -1388,14 +1445,17 @@ export class PracticeView {
 
   // ==================== 播放、卡關提示燈、批改與連勝結算 ====================
 
-  playPrompt(slow = false) {
+  async playPrompt(slow = false) {
     const q = this.state.questions[this.state.currentIndex];
     if (!q) return;
     const rate = slow ? 0.68 : this.audioEngine.rate;
     if (q.qType === 'grapheme') {
-      this.audioEngine.playPhoneme(q.targetPhoneme, rate);
+      await this.audioEngine.playPhoneme(q.targetPhoneme, rate);
     } else if (q.wordObj) {
-      this.audioEngine.playWord(q.wordObj, rate);
+      await this.audioEngine.playWord(q.wordObj, rate);
+      if (this.state.questions[this.state.currentIndex] === q) {
+        this._triggerPracticeVisualMotion();
+      }
     }
   }
 
@@ -1647,15 +1707,18 @@ export class PracticeView {
     }
   }
 
-  playDemo() {
+  async playDemo() {
     const q = this.state.questions[this.state.currentIndex];
     if (!q) return;
     if (q.qType === 'grapheme') {
-      this.audioEngine.playPhoneme(q.targetPhoneme);
+      await this.audioEngine.playPhoneme(q.targetPhoneme);
     } else if (q.qType === 'reverse_spelling') {
-      this._playBuilderHighlightDemo(q);
+      await this._playBuilderHighlightDemo(q);
     } else if (q.wordObj) {
-      this.audioEngine.playBlending(q.wordObj);
+      await this.audioEngine.playBlending(q.wordObj);
+      if (this.state.questions[this.state.currentIndex] === q) {
+        this._triggerPracticeVisualMotion();
+      }
     }
   }
 

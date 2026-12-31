@@ -2741,3 +2741,321 @@ button, select, input, textarea {
     font-size: 3.7rem;
   }
 }
+
+
+/* 互動練習區與測驗區的右側單字動圖排版 */
+.prac-prompt-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+}
+
+.prac-prompt-row .prac-prompt-stage {
+  flex: 1;
+  min-width: 0;
+}
+
+.stage-visual-card.compact {
+  width: 168px;
+  height: 136px;
+}
+.stage-visual-card.compact .vis-actor {
+  font-size: 3.9rem;
+}
+
+@media (max-width: 760px) {
+  .prac-prompt-row {
+    flex-direction: column;
+    gap: 14px;
+  }
+  .stage-visual-card.compact {
+    width: 148px;
+    height: 116px;
+  }
+  .stage-visual-card.compact .vis-actor {
+    font-size: 3.3rem;
+  }
+}
+
+
+/* ==========================================================================
+ * 平板／iPad 一頁式簡潔緊湊版面（免上下拖動，所有核心按鈕同屏可見）
+ * ========================================================================== */
+.topbar-inner {
+  padding: 6px 14px;
+  gap: 6px 10px;
+}
+
+.topbar-left, .topbar-right {
+  gap: 6px;
+}
+
+.brand-icon {
+  width: 32px;
+  height: 32px;
+  font-size: 0.95rem;
+  border-radius: 10px;
+}
+
+.brand-title {
+  font-size: 0.96rem;
+}
+
+.brand-sub {
+  display: none;
+}
+
+.topbar .btn-sm {
+  min-height: 30px;
+  padding: 3px 9px;
+  font-size: 0.76rem;
+}
+
+.topbar .seg-btn {
+  min-height: 30px;
+  padding: 4px 11px;
+  font-size: 0.8rem;
+}
+
+.main-container {
+  padding: 10px 14px 18px;
+}
+
+.view-stack {
+  gap: 9px;
+}
+
+.panel {
+  padding: 10px 14px;
+  border-radius: 16px;
+}
+
+/* 教學區緊湊化 */
+.cat-tabs {
+  gap: 6px;
+  margin-bottom: 7px;
+}
+
+.cat-tab {
+  min-height: 34px;
+  padding: 5px 12px;
+  font-size: 0.8rem;
+}
+
+.phoneme-row {
+  gap: 6px;
+}
+
+.phoneme-btn {
+  min-height: 44px;
+  padding: 4px 9px;
+}
+
+.focus-card {
+  padding: 8px 14px;
+  gap: 10px;
+}
+
+.focus-sound-btn {
+  min-height: 54px;
+  padding: 6px 14px;
+}
+
+.focus-sound-btn .big-sym {
+  font-size: 1.45rem;
+}
+
+.focus-tip {
+  margin: 3px 0 0;
+  font-size: 0.82rem;
+}
+
+.panel-stage {
+  border-radius: 18px;
+}
+
+.stage-bar {
+  padding: 8px 14px;
+}
+
+.stage-body {
+  padding: 12px 14px;
+  min-height: 148px;
+}
+
+.stage-hint {
+  margin: 6px 0 0;
+  font-size: 0.74rem;
+}
+
+.stage-footer {
+  padding: 8px 14px;
+}
+
+.wordbank-head {
+  margin-bottom: 6px;
+}
+
+.wb-word-btn {
+  min-height: 32px;
+  padding: 4px 10px;
+  font-size: 0.8rem;
+}
+
+/* 互動練習區與測驗區緊湊化（7 模式改為單行精簡橫向膠囊、隱藏重複下拉選單） */
+.prac-mode-panel {
+  padding: 8px 12px;
+}
+
+.prac-mode-header {
+  margin-bottom: 7px;
+}
+
+.prac-mode-title {
+  font-size: 0.84rem;
+}
+
+.gami-pill {
+  padding: 3px 10px;
+  font-size: 0.78rem;
+}
+
+.prac-mode-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.mode-tab {
+  flex: 1 1 auto;
+  flex-direction: row;
+  min-height: 38px;
+  padding: 5px 10px;
+  border-radius: 12px;
+  gap: 5px;
+}
+
+.mode-tab .mt-icon {
+  font-size: 1.05rem;
+}
+
+.mode-tab .mt-name {
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+.mode-tab .mt-badge {
+  position: static;
+  font-size: 0.62rem;
+  padding: 1px 5px;
+}
+
+/* 已有上方 7 模式大按鈕，隱藏重複的題型下拉框省出空間 */
+.prac-controls-grid .col-type {
+  display: none;
+}
+
+.prac-controls-grid {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.prac-controls-grid .field {
+  flex: 1 1 130px;
+  margin: 0;
+}
+
+.prac-controls-grid .field label {
+  font-size: 0.72rem;
+  margin-bottom: 2px;
+}
+
+.prac-controls-grid select,
+.prac-controls-grid .btn {
+  min-height: 36px;
+  padding: 4px 10px;
+  font-size: 0.82rem;
+}
+
+.prac-controls-grid .col-start {
+  flex: 0 0 auto;
+}
+
+.prac-progress-row {
+  margin-top: 8px;
+  padding-top: 8px;
+}
+
+.prac-canvas {
+  padding: 12px 14px;
+  gap: 10px;
+}
+
+.prac-head h3 {
+  margin: 3px 0 0 !important;
+  font-size: 0.9rem !important;
+}
+
+.prac-prompt-box {
+  padding: 12px 14px;
+  min-height: 124px;
+}
+
+.stage-visual-card {
+  width: 158px;
+  height: 126px;
+}
+
+.stage-visual-card .vis-actor {
+  font-size: 3.7rem;
+}
+
+.stage-visual-card.compact {
+  width: 142px;
+  height: 114px;
+}
+
+.stage-visual-card.compact .vis-actor {
+  font-size: 3.3rem;
+}
+
+.option-pool-head {
+  font-size: 0.76rem;
+  margin-bottom: 5px;
+}
+
+.option-pool {
+  padding: 9px 10px;
+  gap: 8px;
+}
+
+.option-tile, .block-tile {
+  min-height: 46px;
+  min-width: 62px;
+  padding: 6px 13px;
+  font-size: 1.15rem;
+}
+
+.prac-actions {
+  padding-top: 6px;
+}
+
+.prac-actions .btn-lg {
+  min-height: 42px;
+  padding: 7px 18px;
+  font-size: 0.92rem;
+}
+
+.streak-banner {
+  padding: 7px 14px;
+  font-size: 0.88rem;
+}
+
+.feedback-banner {
+  padding: 8px 12px;
+  font-size: 0.86rem;
+}

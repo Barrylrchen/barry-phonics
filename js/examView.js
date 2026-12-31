@@ -10,7 +10,8 @@
  * - 每關皆可獨立手動清除紀錄重來，不影響其他 5 關或教學／練習區歷史累積。
  */
 
-import { drawMagicArch } from './teachingView.js?v=2';
+import { drawMagicArch } from './teachingView.js?v=6';
+import { renderWordVisualHtml, triggerVisualCardMotion } from './wordVisuals.js?v=2';
 
 export const EXAM_STAGE_META = [
   { index: 0, title: '第 1 關｜短母音基礎', desc: '短母音 a, e, i, o, u 與基礎 CVC 拼讀' },
@@ -206,6 +207,7 @@ export class ExamView {
     };
 
     this._drag = null;
+    this._lastExamVisualKey = null;
     this._bindEvents();
     this._setupResizeObserver();
   }
@@ -220,6 +222,16 @@ export class ExamView {
 
     document.getElementById('btn-exam-play').addEventListener('click', () => this.playPrompt(false));
     document.getElementById('btn-exam-play-slow').addEventListener('click', () => this.playPrompt(true));
+    const examVis = document.getElementById('exam-word-visual');
+    if (examVis) {
+      examVis.addEventListener('click', () => this.playPrompt(false));
+      examVis.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          this.playPrompt(false);
+        }
+      });
+    }
     document.getElementById('btn-exam-reset-q').addEventListener('click', () => this.resetCurrentQuestion());
     document.getElementById('btn-exam-return-wrong').addEventListener('click', () => this.returnWrongTiles());
     document.getElementById('btn-exam-check').addEventListener('click', () => this.checkCurrentQuestion());
@@ -479,6 +491,18 @@ export class ExamView {
     document.getElementById('exam-progress-fill').style.width = `${((this.state.qIndex + 1) / STAGE_SIZE) * 100}%`;
     document.getElementById('exam-score-text').textContent = `本關得分：${rec.score} / 100`;
 
+    // 測驗區右側單字插畫動圖（開啟新題時動一次）
+    const visEl = document.getElementById('exam-word-visual');
+    if (visEl && q.wordObj) {
+      visEl.classList.remove('hidden');
+      const key = `${this.state.stageIdx}:${this.state.qIndex}:${q.wordObj.id}`;
+      if (this._lastExamVisualKey !== key || !visEl.innerHTML) {
+        this._lastExamVisualKey = key;
+        visEl.innerHTML = renderWordVisualHtml(q.wordObj);
+        triggerVisualCardMotion(visEl);
+      }
+    }
+
     // 渲染單字字母群與全挖空目標槽
     const container = document.getElementById('exam-prompt-container');
     container.innerHTML = q.wordObj.segments.map((seg, segIdx) => {
@@ -683,10 +707,13 @@ export class ExamView {
     this.renderActiveQuestion();
   }
 
-  playPrompt(slow = false) {
+  async playPrompt(slow = false) {
     const q = this.state.question;
     if (!q) return;
-    this.audioEngine.playWord(q.wordObj, slow ? 0.68 : this.audioEngine.rate);
+    await this.audioEngine.playWord(q.wordObj, slow ? 0.68 : this.audioEngine.rate);
+    if (this.state.question === q) {
+      triggerVisualCardMotion(document.getElementById('exam-word-visual'));
+    }
   }
 
   resetCurrentQuestion() {
@@ -755,11 +782,19 @@ export class ExamView {
         ? `🎉 一次全對！獲得 2 分｜${wordInfo}`
         : `✅ 訂正過關！獲得 1 分｜${wordInfo}`;
       fbActions.innerHTML = `<button id="btn-exam-demo" type="button" class="btn btn-sm btn-success">🔊 逐音拼讀示範</button>`;
-      document.getElementById('btn-exam-demo').addEventListener('click', () => {
-        this.audioEngine.playBlending(q.wordObj);
+      document.getElementById('btn-exam-demo').addEventListener('click', async () => {
+        await this.audioEngine.playBlending(q.wordObj);
+        if (this.state.question === q) {
+          triggerVisualCardMotion(document.getElementById('exam-word-visual'));
+        }
       });
       this.renderActiveQuestion();
-      setTimeout(() => this.audioEngine.playBlending(q.wordObj), 320);
+      setTimeout(async () => {
+        await this.audioEngine.playBlending(q.wordObj);
+        if (this.state.question === q) {
+          triggerVisualCardMotion(document.getElementById('exam-word-visual'));
+        }
+      }, 320);
     } else {
       q.hadError = true;
       this.audioEngine.playSfx('wrong');

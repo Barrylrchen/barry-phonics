@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Barry 老師 Phonics 音標拼讀教室｜自然發音互動教學與練習</title>
-  <link rel="stylesheet" href="./css/styles.css?v=5" />
+  <link rel="stylesheet" href="./css/styles.css?v=6" />
 </head>
 <body>
   <!-- ==================== 頂部全域導覽列 ==================== -->
@@ -121,9 +121,12 @@
         <div class="stage-body">
           <button id="btn-word-prev" class="stage-nav-btn" type="button" aria-label="上一個單字">◀</button>
 
-          <div class="stage-center">
-            <div id="stage-word-container" class="word-stage mode-card"></div>
-            <p class="stage-hint">💡 點擊上方任一字母卡片可單獨聽該音素發音；鍵盤左右鍵可快速換字</p>
+          <div class="stage-main-row">
+            <div class="stage-center">
+              <div id="stage-word-container" class="word-stage mode-card"></div>
+              <p class="stage-hint">💡 點擊上方任一字母卡片可單獨聽該音素發音；鍵盤左右鍵可快速換字</p>
+            </div>
+            <div id="stage-word-visual" class="stage-visual-card" role="button" tabindex="0" aria-label="單字插畫動圖，點擊可再聽一次發音" title="點擊聽單字並再動一次"></div>
           </div>
 
           <button id="btn-word-next" class="stage-nav-btn" type="button" aria-label="下一個單字">▶</button>
@@ -788,6 +791,6 @@
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
   <script src="./lib/qrcode.min.js"></script>
-  <script type="module" src="./js/app.js?v=5"></script>
+  <script type="module" src="./js/app.js?v=6"></script>
 </body>
 </html>

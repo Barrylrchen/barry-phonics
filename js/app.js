@@ -6,7 +6,7 @@
 
 import { HybridAudioEngine } from './audioEngine.js?v=2';
 import { StorageManager } from './storageManager.js?v=5';
-import { TeachingView, drawMagicArch } from './teachingView.js?v=2';
+import { TeachingView, drawMagicArch } from './teachingView.js?v=6';
 import { PracticeView } from './practiceView.js?v=5';
 import { ExamView } from './examView.js?v=3';
 import { STICKER_CATALOG } from './wordEnrichment.js?v=1';

@@ -1,6 +1,8 @@
 /**
- * TeachingView — 教學區渲染、拼讀舞台、動態 SVG 拱線、Magic e 切換與單字庫
+ * TeachingView — 教學區渲染、拼讀舞台、動態 SVG 拱線、Magic e 切換、單字插畫動圖與單字庫
  */
+
+import { renderWordVisualHtml } from './wordVisuals.js?v=1';
 
 export const CATEGORY_ORDER = [
   { id: 'short_vowel', label: '短母音' },
@@ -83,6 +85,8 @@ export class TeachingView {
       hidePhonetics: false,
       hideMeaning: false
     };
+    this._lastVisualWordId = null;
+    this._visualAnimTimer = null;
 
     this._bindEvents();
     this._setupResizeObserver();
@@ -161,11 +165,22 @@ export class TeachingView {
     document.getElementById('btn-blend-play').addEventListener('click', () => this.playBlending());
     document.getElementById('btn-word-play').addEventListener('click', () => {
       const w = this.wordMap.get(this.state.wordId);
-      if (w) {
-        this.storage.recordTeachingActivity({ wordId: w.id });
-        this.audioEngine.playWord(w);
-      }
+      if (w) this.playCurrentWord(w);
     });
+    const visualEl = document.getElementById('stage-word-visual');
+    if (visualEl) {
+      visualEl.addEventListener('click', () => {
+        const w = this.wordMap.get(this.state.wordId);
+        if (w) this.playCurrentWord(w);
+      });
+      visualEl.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          const w = this.wordMap.get(this.state.wordId);
+          if (w) this.playCurrentWord(w);
+        }
+      });
+    }
     document.getElementById('btn-random-word').addEventListener('click', () => this.pickRandomWord());
 
     document.addEventListener('keydown', (e) => {
@@ -435,7 +450,48 @@ export class TeachingView {
     document.getElementById('stage-meaning').textContent =
       this.state.hideMeaning ? '（已隱藏）' : wordObj.zh;
 
+    // 渲染右側單字插畫動圖；開啟新字時動一次
+    const visualEl = document.getElementById('stage-word-visual');
+    if (visualEl) {
+      const isNewWord = this._lastVisualWordId !== wordObj.id;
+      if (isNewWord || !visualEl.innerHTML) {
+        this._lastVisualWordId = wordObj.id;
+        visualEl.innerHTML = renderWordVisualHtml(wordObj);
+        this.triggerVisualMotion();
+      }
+    }
+
     requestAnimationFrame(() => drawMagicArch(container));
+  }
+
+  /** 讓右側單字動圖優雅動一次（約 1.05 秒後停住待命） */
+  triggerVisualMotion() {
+    const visualEl = document.getElementById('stage-word-visual');
+    if (!visualEl) return;
+    const scene = visualEl.querySelector('.vis-scene');
+    if (!scene) return;
+    if (this._visualAnimTimer) {
+      clearTimeout(this._visualAnimTimer);
+      this._visualAnimTimer = null;
+    }
+    scene.classList.remove('is-animating');
+    void scene.offsetWidth;
+    scene.classList.add('is-animating');
+    this._visualAnimTimer = setTimeout(() => {
+      scene.classList.remove('is-animating');
+      this._visualAnimTimer = null;
+    }, 1150);
+  }
+
+  /** 播放完整單字，並在發音結束後觸發單字動圖再動一次 */
+  async playCurrentWord(wordObj) {
+    if (!wordObj) return;
+    const targetId = wordObj.id;
+    this.storage.recordTeachingActivity({ wordId: targetId });
+    await this.audioEngine.playWord(wordObj);
+    if (this.state.wordId === targetId) {
+      this.triggerVisualMotion();
+    }
   }
 
   toggleMagicEPair() {
@@ -447,21 +503,21 @@ export class TeachingView {
     this.renderStage();
     this.renderWordBank();
     const nextWord = this.wordMap.get(this.state.wordId);
-    this.storage.recordTeachingActivity({ wordId: nextWord.id });
-    setTimeout(() => this.audioEngine.playWord(nextWord), 100);
+    setTimeout(() => this.playCurrentWord(nextWord), 120);
   }
 
-  playBlending() {
+  async playBlending() {
     const wordObj = this.wordMap.get(this.state.wordId);
     if (!wordObj) return;
-    this.storage.recordTeachingActivity({ phonemeId: this.state.phonemeId, wordId: wordObj.id, blended: true });
+    const targetId = wordObj.id;
+    this.storage.recordTeachingActivity({ phonemeId: this.state.phonemeId, wordId: targetId, blended: true });
     const container = document.getElementById('stage-word-container');
     const clearAll = () => {
       container.classList.remove('animate-pop');
       container.querySelectorAll('.blending-active').forEach(el => el.classList.remove('blending-active'));
     };
 
-    this.audioEngine.playBlending(wordObj, (step) => {
+    await this.audioEngine.playBlending(wordObj, (step) => {
       clearAll();
       if (typeof step === 'number' && step >= 0) {
         const el = document.getElementById(`stage-seg-${step}`);
@@ -470,6 +526,10 @@ export class TeachingView {
         container.classList.add('animate-pop');
       }
     });
+    // 結束發音後讓單字動圖再動一次
+    if (this.state.wordId === targetId) {
+      this.triggerVisualMotion();
+    }
   }
 
   navigateWord(delta) {
@@ -492,8 +552,7 @@ export class TeachingView {
     this._persistBookmark();
     this.renderStage();
     this.renderWordBank();
-    this.storage.recordTeachingActivity({ wordId: chosen.id });
-    this.audioEngine.playWord(chosen);
+    setTimeout(() => this.playCurrentWord(chosen), 120);
   }
 
   renderWordBank() {
@@ -529,8 +588,7 @@ export class TeachingView {
         this.renderWordBank();
         const w = this.wordMap.get(this.state.wordId);
         if (w) {
-          this.storage.recordTeachingActivity({ wordId: w.id });
-          this.audioEngine.playWord(w);
+          setTimeout(() => this.playCurrentWord(w), 120);
         }
       });
     });

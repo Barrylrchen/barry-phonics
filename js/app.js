@@ -5,10 +5,10 @@
  */
 
 import { HybridAudioEngine } from './audioEngine.js?v=2';
-import { StorageManager } from './storageManager.js?v=5';
+import { StorageManager } from './storageManager.js?v=6';
 import { TeachingView, drawMagicArch } from './teachingView.js?v=6';
-import { PracticeView } from './practiceView.js?v=7';
-import { ExamView } from './examView.js?v=7';
+import { PracticeView } from './practiceView.js?v=8';
+import { ExamView } from './examView.js?v=8';
 import { STICKER_CATALOG } from './wordEnrichment.js?v=1';
 
 const appState = {
@@ -412,12 +412,63 @@ function bindGlobalUi() {
 
   document.getElementById('btn-save-sheets-url')?.addEventListener('click', () => {
     const url = document.getElementById('input-sheets-url').value.trim();
-    if (url && !/^https:\/\/script\.google\.com\//i.test(url)) {
-      showToast('請填入有效的 Google Apps Script 網頁應用程式網址（https://script.google.com/...）', 'warn');
+    const statusEl = document.getElementById('sheets-test-status');
+    const check = StorageManager.validateSheetsWebhookUrl(url);
+    if (!check.ok) {
+      showToast(check.message, 'warn');
+      if (statusEl) {
+        statusEl.style.color = '#dc2626';
+        statusEl.textContent = `⚠️ ${check.message}`;
+      }
       return;
     }
-    storage.setSheetsWebhookUrl(url);
-    showToast(url ? '☁️ 已儲存 Google 試算表雲端回傳網址！' : '已清除雲端回傳網址（改為純本機模式）。', 'ok');
+    storage.setSheetsWebhookUrl(check.url);
+    if (statusEl) {
+      statusEl.style.color = check.url ? '#047857' : 'var(--text-muted)';
+      statusEl.textContent = check.url
+        ? '✅ 已儲存網址，建議按右側「🧪 測試連線」確認 Google 試算表能實際收到成績。'
+        : '已清除雲端回傳網址（純本機模式）。';
+    }
+    showToast(check.url ? '☁️ 已儲存 Google 試算表雲端回傳網址！' : '已清除雲端回傳網址（改為純本機模式）。', 'ok');
+  });
+
+  document.getElementById('btn-test-sheets-url')?.addEventListener('click', async () => {
+    const btn = document.getElementById('btn-test-sheets-url');
+    const statusEl = document.getElementById('sheets-test-status');
+    const inputUrl = document.getElementById('input-sheets-url').value.trim();
+    const check = StorageManager.validateSheetsWebhookUrl(inputUrl);
+    if (!check.ok || check.empty) {
+      const msg = check.empty ? '請先貼上 Google Apps Script 網頁應用程式網址（結尾為 /exec）。' : check.message;
+      showToast(msg, 'warn');
+      if (statusEl) {
+        statusEl.style.color = '#dc2626';
+        statusEl.textContent = `⚠️ ${msg}`;
+      }
+      return;
+    }
+    // 先自動儲存輸入的網址，避免老師測試通過卻忘記按儲存
+    storage.setSheetsWebhookUrl(check.url);
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = '⏳ 測試中...';
+    }
+    if (statusEl) {
+      statusEl.style.color = 'var(--text-secondary)';
+      statusEl.textContent = '⏳ 正在檢查 GET 就緒狀態並送出一筆 POST 測試紀錄...';
+    }
+    try {
+      const res = await storage.testGoogleSheetsConnection(check.url);
+      if (statusEl) {
+        statusEl.style.color = res.ok ? '#047857' : '#dc2626';
+        statusEl.textContent = res.ok ? res.message : `❌ ${res.message}`;
+      }
+      showToast(res.message, res.ok ? 'ok' : 'warn');
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = '🧪 測試連線';
+      }
+    }
   });
 
   // 課堂 QR Code 彈窗事件
@@ -603,7 +654,15 @@ function renderStudentLoginModal() {
     document.getElementById('login-seat').value = stu.seatNo || '';
     document.getElementById('login-name').value = stu.name === '自學學生' ? '' : (stu.name || '');
   }
-  document.getElementById('input-sheets-url').value = storage.getSheetsWebhookUrl();
+  const savedSheetUrl = storage.getSheetsWebhookUrl();
+  document.getElementById('input-sheets-url').value = savedSheetUrl;
+  const sheetsStatusEl = document.getElementById('sheets-test-status');
+  if (sheetsStatusEl && !sheetsStatusEl.textContent) {
+    sheetsStatusEl.style.color = savedSheetUrl ? '#047857' : 'var(--text-muted)';
+    sheetsStatusEl.textContent = savedSheetUrl
+      ? '☁️ 已綁定回傳網址，可點「🧪 測試連線」驗證是否成功寫入試算表。'
+      : '目前為純本機模式（未綁定雲端試算表）。';
+  }
 
   // 徽章收集牆
   const gami = storage.getGamificationState();
@@ -697,17 +756,31 @@ function renderQrModal() {
   if (!box) return;
   box.innerHTML = '';
 
-  if (typeof window.QRCode === 'function') {
-    new window.QRCode(box, {
-      text: url,
-      width: 220,
-      height: 220,
-      colorDark: '#292524',
-      colorLight: '#ffffff',
-      correctLevel: window.QRCode.CorrectLevel ? window.QRCode.CorrectLevel.M : 0
-    });
-  } else {
-    box.innerHTML = '<div style="font-size:0.85rem; color:var(--text-muted);">QR Code 模組載入中，請直接複製下方連結。</div>';
+  try {
+    if (window.MiniQR && typeof window.MiniQR.renderToCanvas === 'function') {
+      const canvas = document.createElement('canvas');
+      window.MiniQR.renderToCanvas(canvas, url, {
+        size: 240,
+        margin: 4,
+        dark: '#292524',
+        light: '#ffffff'
+      });
+      box.appendChild(canvas);
+    } else if (typeof window.QRCode === 'function') {
+      new window.QRCode(box, {
+        text: url,
+        width: 240,
+        height: 240,
+        colorDark: '#292524',
+        colorLight: '#ffffff',
+        correctLevel: window.QRCode.CorrectLevel ? window.QRCode.CorrectLevel.M : 0
+      });
+    } else {
+      box.innerHTML = '<div style="font-size:0.85rem; color:var(--text-muted);">QR Code 模組載入中，請直接複製下方連結。</div>';
+    }
+  } catch (err) {
+    console.error('QR Code render error:', err);
+    box.innerHTML = '<div style="font-size:0.85rem; color:#dc2626;">課堂連結過長無法產生 QR Code，請取消勾選試算表參數或直接複製下方連結。</div>';
   }
 }
 
@@ -716,12 +789,15 @@ async function handleUrlHashClassImport() {
   try {
     const params = new URLSearchParams(window.location.search);
     const sheetParam = params.get('sheet');
-    if (sheetParam && /^https:\/\/script\.google\.com\//i.test(sheetParam)) {
-      storage.setSheetsWebhookUrl(sheetParam);
-      params.delete('sheet');
-      const cleanSearch = params.toString() ? `?${params.toString()}` : '';
-      history.replaceState(null, '', window.location.pathname + cleanSearch + window.location.hash);
-      showToast('☁️ 已自動連線至 Barry 老師的課堂成績紀錄表！', 'ok');
+    if (sheetParam) {
+      const check = StorageManager.validateSheetsWebhookUrl(sheetParam);
+      if (check.ok && !check.empty) {
+        storage.setSheetsWebhookUrl(check.url);
+        params.delete('sheet');
+        const cleanSearch = params.toString() ? `?${params.toString()}` : '';
+        history.replaceState(null, '', window.location.pathname + cleanSearch + window.location.hash);
+        showToast('☁️ 已自動連線至 Barry 老師的課堂成績紀錄表！', 'ok');
+      }
     }
   } catch {
     // Ignore URL param parsing issues

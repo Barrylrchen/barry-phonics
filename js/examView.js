@@ -773,8 +773,33 @@ export class ExamView {
     if (allCorrect) {
       q.solved = true;
       q.earnedPoints = q.hadError ? 1 : 2;
-      this.storage.recordExamAnswer(this.state.stageIdx, this.state.qIndex, q.earnedPoints);
+      const prevCompleted = this.storage.getExamStageRecord(this.state.stageIdx).completed;
+      const summary = this.storage.recordExamAnswer(this.state.stageIdx, this.state.qIndex, q.earnedPoints);
       this.audioEngine.playSfx('correct');
+
+      if (summary && summary.completed && !prevCompleted) {
+        const meta = EXAM_STAGE_META[this.state.stageIdx];
+        const tier = getExamTier(summary);
+        const correctedWords = this.stageWords[this.state.stageIdx]
+          .filter((_, idx) => summary.answers[idx] === '1')
+          .map(w => w.word);
+        this.storage.syncRoundToGoogleSheets({
+          mode: `exam_stage_${this.state.stageIdx + 1}`,
+          modeLabel: `🏆 測驗區：${meta.title}`,
+          score: summary.score,
+          total: summary.maxScore,
+          pct: summary.score,
+          bestStreak: summary.firstTry,
+          stickerName: `${tier.icon} ${tier.label}`,
+          wrongWords: correctedWords
+        }).then(res => {
+          if (res && res.sent) {
+            this.showToast('☁️ 本關測驗成績已自動回傳至 Barry 老師的 Google 試算表！', 'ok');
+          } else if (res && res.reason && res.reason !== 'not_configured') {
+            this.showToast(`⚠️ 測驗成績回傳未成功：${res.message || res.reason}（本機紀錄已保存）`, 'warn');
+          }
+        });
+      }
 
       const wordInfo = `${q.wordObj.word} ${this.getWordPhonetic(q.wordObj)}（${q.wordObj.zh}）`;
       banner.className = 'feedback-banner ok';

@@ -13,7 +13,10 @@
  */
 
 function doPost(e) {
+  var lock = LockService.getScriptLock();
+  var locked = false;
   try {
+    locked = lock.tryLock(15000);
     var ss = SpreadsheetApp.getActiveSpreadsheet();
     var sheet = ss.getSheetByName('練習紀錄') || ss.insertSheet('練習紀錄');
 
@@ -60,6 +63,10 @@ function doPost(e) {
     return ContentService
       .createTextOutput(JSON.stringify({ ok: false, error: String(err) }))
       .setMimeType(ContentService.MimeType.JSON);
+  } finally {
+    if (locked) {
+      lock.releaseLock();
+    }
   }
 }
 

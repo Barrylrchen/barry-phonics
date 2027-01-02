@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Barry 老師 Phonics 音標拼讀教室｜自然發音互動教學與練習</title>
-  <link rel="stylesheet" href="./css/styles.css?v=7" />
+  <link rel="stylesheet" href="./css/styles.css?v=8" />
 </head>
 <body>
   <!-- ==================== 頂部全域導覽列 ==================== -->
@@ -758,12 +758,14 @@
         <div class="section-box">
           <h4>☁️ 老師專用：Google 試算表雲端回傳（選配）</h4>
           <p style="margin:0; font-size:0.8rem; color:var(--text-secondary);">
-            填入 Google Apps Script 網頁應用程式網址後，學生每完成一回合即自動回傳成績至您的試算表（詳見專案內 <code>google-sheets-script.gs</code>）。留空仍可 100% 離線正常運作。
+            填入 Google Apps Script 網頁應用程式網址後，學生每完成一回合練習或測驗關卡即自動回傳成績至您的試算表（詳見專案內 <code>google-sheets-script.gs</code>）。留空仍可 100% 離線正常運作。
           </p>
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
             <input id="input-sheets-url" type="url" placeholder="https://script.google.com/macros/s/.../exec" style="flex:1; min-width:220px; min-height:38px; padding:6px 10px; border-radius:10px; border:1px solid var(--border-strong); font-size:0.82rem;" />
             <button id="btn-save-sheets-url" class="btn btn-sm btn-primary" type="button">💾 儲存網址</button>
+            <button id="btn-test-sheets-url" class="btn btn-sm" type="button">🧪 測試連線</button>
           </div>
+          <div id="sheets-test-status" style="font-size:0.78rem; color:var(--text-muted); margin-top:4px;"></div>
         </div>
       </div>
     </div>
@@ -796,7 +798,7 @@
   <!-- Toast 容器 -->
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
-  <script src="./lib/qrcode.min.js"></script>
-  <script type="module" src="./js/app.js?v=7"></script>
+  <script src="./lib/qrcode.min.js?v=8"></script>
+  <script type="module" src="./js/app.js?v=8"></script>
 </body>
 </html>

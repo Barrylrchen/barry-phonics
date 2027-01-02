@@ -81,7 +81,9 @@ export class PracticeView {
       selectedOptionId: null,
       selectedTileUid: null,
       wrongRecords: [],
-      roundFinished: false
+      roundFinished: false,
+      roundSynced: false,
+      roundStickerResult: null
     };
 
     this._drag = null;
@@ -621,6 +623,8 @@ export class PracticeView {
     this.state.selectedTileUid = null;
     this.state.wrongRecords = [];
     this.state.roundFinished = false;
+    this.state.roundSynced = false;
+    this.state.roundStickerResult = null;
     this._lastVisualKey = null;
 
     document.getElementById('prac-active-area').classList.remove('hidden');
@@ -1754,19 +1758,25 @@ export class PracticeView {
     document.getElementById('summary-stats').textContent =
       `一次答對：${score} / ${total} 題（正確率 ${pct}%）｜本回最高連勝：${this.state.maxStreakInRound} 題`;
 
-    // 解鎖可愛徽章（正式學生寫入紀錄，遊客模式當場展示效果）
-    const gami = this.storage.getGamificationState();
-    const totalRounds = this.storage.getPracticeUsageSummary().roundsCompleted;
-    const { sticker, isNew } = pickUnlockedSticker(gami.stickers, {
-      mode: this.state.type,
-      pct,
-      maxStreakInRound: this.state.maxStreakInRound,
-      hadWrongFixed: this.state.wrongRecords.length > 0,
-      totalRounds
-    });
+    // 解鎖可愛徽章（正式學生寫入紀錄，遊客模式當場展示效果；避免重繪結算頁重複觸發）
+    if (!this.state.roundStickerResult) {
+      const gami = this.storage.getGamificationState();
+      const totalRounds = this.storage.getPracticeUsageSummary().roundsCompleted;
+      const picked = pickUnlockedSticker(gami.stickers, {
+        mode: this.state.type,
+        pct,
+        maxStreakInRound: this.state.maxStreakInRound,
+        hadWrongFixed: this.state.wrongRecords.length > 0,
+        totalRounds
+      });
+      if (picked.sticker) {
+        this.storage.unlockSticker(picked.sticker.id);
+      }
+      this.state.roundStickerResult = picked;
+    }
 
+    const { sticker, isNew } = this.state.roundStickerResult;
     if (sticker) {
-      this.storage.unlockSticker(sticker.id);
       const box = document.getElementById('summary-sticker-box');
       if (box) {
         box.classList.remove('hidden');
@@ -1780,22 +1790,27 @@ export class PracticeView {
       this.refreshGamificationPills();
     }
 
-    // 選配：自動背景回傳至老師的 Google 試算表（未設定時靜默略過）
-    const wrongWordsList = this.state.wrongRecords.map(q => q.wordObj?.word || q.grapheme).filter(Boolean);
-    this.storage.syncRoundToGoogleSheets({
-      mode: this.state.type,
-      modeLabel: MODE_LABELS[this.state.type] || this.state.type,
-      score,
-      total,
-      pct,
-      bestStreak: this.state.maxStreakInRound,
-      stickerName: sticker ? `${sticker.icon} ${sticker.name}` : '',
-      wrongWords: wrongWordsList
-    }).then(res => {
-      if (res && res.sent) {
-        this.showToast('☁️ 本回合練習紀錄已自動回傳至 Barry 老師的 Google 試算表！', 'ok');
-      }
-    });
+    // 選配：自動背景回傳至老師的 Google 試算表（每回合僅送出一次，未設定時靜默略過）
+    if (!this.state.roundSynced) {
+      this.state.roundSynced = true;
+      const wrongWordsList = this.state.wrongRecords.map(q => q.wordObj?.word || q.grapheme).filter(Boolean);
+      this.storage.syncRoundToGoogleSheets({
+        mode: this.state.type,
+        modeLabel: MODE_LABELS[this.state.type] || this.state.type,
+        score,
+        total,
+        pct,
+        bestStreak: this.state.maxStreakInRound,
+        stickerName: sticker ? `${sticker.icon} ${sticker.name}` : '',
+        wrongWords: wrongWordsList
+      }).then(res => {
+        if (res && res.sent) {
+          this.showToast('☁️ 本回合練習紀錄已自動回傳至 Barry 老師的 Google 試算表！', 'ok');
+        } else if (res && res.reason && res.reason !== 'not_configured') {
+          this.showToast(`⚠️ 成績雲端回傳未成功：${res.message || res.reason}（本機紀錄已保存）`, 'warn');
+        }
+      });
+    }
 
     // 錯題列表與溫柔回鍋按鈕
     const wrongs = this.state.wrongRecords;

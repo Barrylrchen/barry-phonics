@@ -522,6 +522,40 @@ export class StorageManager {
 
   // ==================== 選配 Google 試算表雲端回傳 ====================
 
+  static validateSheetsWebhookUrl(url) {
+    const clean = String(url || '').trim();
+    if (!clean) return { ok: true, empty: true, url: '' };
+    if (/^https:\/\/docs\.google\.com\/spreadsheets\//i.test(clean)) {
+      return {
+        ok: false,
+        reason: 'sheet_page_url',
+        message: '這是試算表網頁連結，請改貼 Apps Script 部署後的網頁應用程式網址（結尾為 /exec）'
+      };
+    }
+    if (!/^https:\/\/script\.google\.com\//i.test(clean)) {
+      return {
+        ok: false,
+        reason: 'invalid_host',
+        message: '網址需為 Google Apps Script 網頁應用程式（https://script.google.com/macros/s/.../exec）'
+      };
+    }
+    if (/\/dev(\?.*)?$/i.test(clean) || /\/edit(\?.*)?$/i.test(clean)) {
+      return {
+        ok: false,
+        reason: 'not_exec_url',
+        message: '請勿貼上測試版（/dev）或編輯器（/edit）網址，請貼上「新增部署作業」產生的 /exec 網址'
+      };
+    }
+    if (!/^https:\/\/script\.google\.com\/(a\/macros\/[^/]+\/|macros\/)s\/[^/]+\/exec(\?.*)?$/i.test(clean)) {
+      return {
+        ok: false,
+        reason: 'invalid_format',
+        message: '網址格式不完整，正確格式應類似 https://script.google.com/macros/s/.../exec'
+      };
+    }
+    return { ok: true, empty: false, url: clean };
+  }
+
   getSheetsWebhookUrl() {
     return String(this.data.cloudConfig?.sheetsWebhookUrl || '').trim();
   }
@@ -532,9 +566,13 @@ export class StorageManager {
     this.save();
   }
 
-  async syncRoundToGoogleSheets(payload) {
-    const url = this.getSheetsWebhookUrl();
-    if (!url || !/^https:\/\/script\.google\.com\//i.test(url)) {
+  async syncRoundToGoogleSheets(payload, overrideUrl = null) {
+    const rawUrl = overrideUrl !== null ? overrideUrl : this.getSheetsWebhookUrl();
+    const check = StorageManager.validateSheetsWebhookUrl(rawUrl);
+    if (!check.ok) {
+      return { sent: false, reason: check.reason, message: check.message };
+    }
+    if (check.empty) {
       return { sent: false, reason: 'not_configured' };
     }
     const stu = this.getStudent();
@@ -545,16 +583,111 @@ export class StorageManager {
       ...payload
     };
     try {
-      await fetch(url, {
+      // 使用 text/plain 屬於 CORS 簡單請求（免 OPTIONS preflight），
+      // Apps Script 設為「所有人 Anyone」時會經 302 回傳可讀取的 JSON { ok: true }
+      const res = await fetch(check.url, {
         method: 'POST',
-        mode: 'no-cors',
+        mode: 'cors',
+        redirect: 'follow',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: JSON.stringify(body)
       });
-      return { sent: true };
+      const text = await res.text();
+      let parsed = null;
+      try {
+        parsed = JSON.parse(text);
+      } catch {
+        parsed = null;
+      }
+      if (!res.ok) {
+        return { sent: false, reason: 'http_error', message: `伺服器回傳 HTTP ${res.status}` };
+      }
+      if (parsed && parsed.ok === false) {
+        return { sent: false, reason: 'script_error', message: parsed.error || 'Apps Script 執行發生錯誤' };
+      }
+      if (parsed && parsed.ok === true) {
+        return { sent: true, verified: true };
+      }
+      // 若回傳 HTML（例如被導向 Google 登入頁或授權提醒）代表尚未設為「所有人」存取
+      if (/<!doctype|<html/i.test(text)) {
+        return {
+          sent: false,
+          reason: 'auth_required',
+          message: '回傳結果為網頁而非 JSON，請確認部署權限「誰可以存取」已設為「所有人（Anyone）」'
+        };
+      }
+      return { sent: true, verified: false };
     } catch {
-      return { sent: false, reason: 'network_error' };
+      return {
+        sent: false,
+        reason: 'network_or_cors',
+        message: '無法連線至 Google 試算表，請檢查網路，並確認 Apps Script 部署權限為「所有人（Anyone）」且網址結尾為 /exec'
+      };
     }
+  }
+
+  async testGoogleSheetsConnection(overrideUrl = null) {
+    const rawUrl = overrideUrl !== null ? overrideUrl : this.getSheetsWebhookUrl();
+    const check = StorageManager.validateSheetsWebhookUrl(rawUrl);
+    if (!check.ok) {
+      return { ok: false, step: 'validate', message: check.message };
+    }
+    if (check.empty) {
+      return { ok: false, step: 'validate', message: '請先貼上 Google Apps Script 網頁應用程式網址（/exec）。' };
+    }
+
+    // 步驟 1：GET 檢查 doGet() 是否可公開存取並回傳就緒 JSON
+    try {
+      const getRes = await fetch(check.url, { method: 'GET', mode: 'cors', redirect: 'follow' });
+      const getText = await getRes.text();
+      let getJson = null;
+      try {
+        getJson = JSON.parse(getText);
+      } catch {
+        getJson = null;
+      }
+      if (!getRes.ok || !getJson || getJson.ok !== true) {
+        return {
+          ok: false,
+          step: 'get',
+          message: 'GET 檢查失敗：請確認已貼上完整 google-sheets-script.gs 並將部署權限設為「所有人（Anyone）」。'
+        };
+      }
+    } catch {
+      return {
+        ok: false,
+        step: 'get',
+        message: '無法連線至網址：請檢查網路連線，並確認部署「誰可以存取」設為「所有人（Anyone）」且結尾為 /exec。'
+      };
+    }
+
+    // 步驟 2：POST 寫入一筆測試紀錄驗證 doPost() 寫入試算表權限
+    const postRes = await this.syncRoundToGoogleSheets({
+      className: '系統測試',
+      seatNo: '00',
+      studentName: '連線測試（可刪除）',
+      mode: 'connection_test',
+      modeLabel: '🧪 試算表連線測試',
+      score: 10,
+      total: 10,
+      pct: 100,
+      bestStreak: 10,
+      stickerName: '✅ 連線成功',
+      wrongWords: []
+    }, check.url);
+
+    if (!postRes.sent) {
+      return {
+        ok: false,
+        step: 'post',
+        message: `GET 通過但 POST 寫入失敗：${postRes.message || postRes.reason}`
+      };
+    }
+    return {
+      ok: true,
+      step: 'post',
+      message: '🎉 測試成功！已實際寫入一筆「🧪 試算表連線測試」紀錄，請開啟 Google 試算表「練習紀錄」分頁確認。'
+    };
   }
 
   getCurrentPrefs() {

@@ -2071,6 +2071,9 @@ button, select, input, textarea {
 }
 .qr-canvas-box img, .qr-canvas-box canvas {
   display: block;
+  max-width: 100%;
+  height: auto;
+  image-rendering: pixelated;
 }
 
 /* ==================== 新題型 1：🥁 音節與重音拍打 ==================== */
